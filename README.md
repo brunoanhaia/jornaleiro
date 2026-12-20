@@ -154,7 +154,7 @@ posts antigos. A gravação é atômica.
 ## Testes e CI
 
 ```bash
-.venv/bin/python -m pytest -q   # 113 testes, sem rede (fixtures inline e fakes de http)
+.venv/bin/python -m pytest -q   # 118 testes, sem rede (fixtures inline e fakes de http)
 ```
 
 `pytest` e CodeQL rodam em PR/push (`.github/workflows/testes.yml` e `codeql.yml`); o
