@@ -1,6 +1,6 @@
 # AGENTS.md
 
-CLI em Python >= 3.11 (argparse, sem framework) que coleta os encartes de 5 mercados de
+CLI em Python >= 3.11 (argparse, sem framework) que coleta os encartes de 8 mercados de
 Rio Claro/SP, monta um PDF por mercado e envia os PDFs por Telegram. Execução manual
 local ou contínua em container (`jornaleiro serve`, agenda interna às 07:00 e 19:00); sem
 API ou front-end. **Não há extração de texto/preço dos encartes** — o produto é o PDF.
@@ -109,8 +109,9 @@ relevante antes de mexer em parsers, compressão ou container, e atualize-o junt
 - Atacadão: `validity` vem como meia-noite UTC com a data local do cliente — não converta
   fuso horário (a janela andaria um dia; ver docstring de `atacadao._bound`).
 - `run` não reenvia encarte com o mesmo sha256 do último envio (`state.json` →
-  `mercados.<chave>`), a menos que `--forcar`; o aviso de encarte vencido aparece no resumo
-  sem abortar nada.
+  `mercados.<chave>`), a menos que `--forcar`; sem nenhum encarte novo para enviar (todos
+  repetidos ou falharam) o Telegram não é chamado — nada de resumo nem PDFs. O aviso de
+  encarte vencido aparece no resumo sem abortar nada.
 - O container e uma execução local apontando para o mesmo `data/` compartilham
   `state.json`/`agenda.json`: rodar os dois em paralelo duplica envios — use `--no-send`
   para depurar. O `data/` pertence ao uid 1000 (o `app` da imagem); sem permissão de
@@ -121,3 +122,14 @@ relevante antes de mexer em parsers, compressão ou container, e atualize-o junt
 - Sem navegador por decisão: o fallback de página com JS é o `r.jina.ai` (HTTP). No Assaí
   a ordem é **HTTP direto primeiro** e o renderizador depois — mexer nessa ordem sem medir
   volta a gastar chamadas do jina no caminho normal.
+- Oba: o site publica duas campanhas alternadas (`/preco-verde/` e `/minha-hora-oba/`); a
+  vigência fica na página inicial de cada uma e as páginas no `tabloide.php?regiao=sp`. Entra
+  a campanha vigente hoje; se nenhuma estiver vigente, vale a de maior fim marcada como
+  `(vencido)`.
+- Brasil Frios: as ofertas saem em posts (foto/álbum) na página pública do Facebook; o
+  plugin `plugins/page.php` entrega `timelinePosts` em JSON embutido, sem login. Vídeos são
+  ignorados e o álbum vem só com uma prévia (4 fotos) no plugin; as URLs do fbcdn são
+  assinadas e expiram, então baixe as imagens na mesma execução.
+- Paulistão: o jornal semanal é `.../paulistao-atacadista/Rio_Claro.pdf` (validade impressa
+  na primeira página); o `buckup/Revista-paulistao.pdf` da página é a revista quinzenal de
+  backup, sem validade legível — não use como fonte.

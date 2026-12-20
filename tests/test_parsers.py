@@ -3,13 +3,23 @@
 from __future__ import annotations
 
 import html as html_lib
+import json
 from datetime import date
 from pathlib import Path
 
 import httpx
 import pytest
 
-from jornaleiro.markets import assai, atacadao, covabra, examine, savegnago
+from jornaleiro.markets import (
+    assai,
+    atacadao,
+    brasilfrios,
+    covabra,
+    examine,
+    oba,
+    paulistao,
+    savegnago,
+)
 from jornaleiro.model import Context, MarketCfg
 from jornaleiro.state import State
 
@@ -595,3 +605,248 @@ def test_savegnago_sem_validade_legivel() -> None:
 
     assert savegnago.validade_texto("encarte sem data", date(2026, 10, 18)) is None
     assert savegnago.validade(buffer.getvalue(), date(2026, 10, 18)) is None
+
+
+# ---------------------------------------------------------------------------- Oba
+
+OBA_INDEX = """
+<html><body>
+<p class="h5 mb-3 vigencia">Ofertas válidas de 18 a 24 de dezembro de 2026 ou enquanto durarem os estoques</p>
+<form action="tabloide.php" method="GET"><button name="regiao" value="sp">São Paulo</button></form>
+</body></html>
+"""
+
+OBA_TABLOIDE = """
+<div class="tabloide-wrapper">
+  <a href="#"><img src="imagens/sp/campanha-143344-cluster-13-pagina-2.jpeg"
+     alt="Página de ofertas 2" class="tabloide-page" data-pagina="2"></a>
+  <a href="#"><img src="imagens/sp/campanha-143344-cluster-13-pagina-1.jpeg"
+     alt="Página de ofertas 1" class="tabloide-page" data-pagina="1"></a>
+</div>
+"""
+
+OBA_INDEX_VENCIDO = """
+<p class="h5 mb-3 vigencia">Ofertas válidas de 15 a 17 de dezembro de 2026 ou enquanto durarem os estoques</p>
+"""
+
+OBA_TABLOIDE_VENCIDO = (
+    '<img src="imagens/sp/campanha-170464-cluster-13-pagina-1.jpeg" '
+    'class="tabloide-page" data-pagina="1">'
+)
+
+
+def test_oba_vigencia_e_paginas_do_tabloide() -> None:
+    assert oba.vigencia(OBA_INDEX) == (date(2026, 12, 18), date(2026, 12, 24))
+    assert oba.vigencia(OBA_INDEX_VENCIDO) == (date(2026, 12, 15), date(2026, 12, 17))
+    assert oba.vigencia("sem data") == (None, None)
+
+    base = "https://ofertas.obahortifruti.com.br/minha-hora-oba/"
+    assert oba.paginas(OBA_TABLOIDE, base) == [
+        base + "imagens/sp/campanha-143344-cluster-13-pagina-1.jpeg",
+        base + "imagens/sp/campanha-143344-cluster-13-pagina-2.jpeg",
+    ]
+
+
+class RespostaOba:
+    def __init__(self, texto: str) -> None:
+        self.text = texto
+
+
+def test_oba_escolhe_campanha_vigente(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = "https://ofertas.obahortifruti.com.br"
+    paginas_html = {
+        f"{base}/preco-verde/": OBA_INDEX_VENCIDO,
+        f"{base}/preco-verde/tabloide.php?regiao=sp": OBA_TABLOIDE_VENCIDO,
+        f"{base}/minha-hora-oba/": OBA_INDEX,
+        f"{base}/minha-hora-oba/tabloide.php?regiao=sp": OBA_TABLOIDE,
+    }
+    monkeypatch.setattr(oba.http, "get", lambda url, **kwargs: RespostaOba(paginas_html[url]))
+    baixadas: list[str] = []
+
+    def get_bytes(url: str, **kwargs) -> bytes:
+        baixadas.append(url)
+        return f"img:{url}".encode()
+
+    monkeypatch.setattr(oba.http, "get_bytes", get_bytes)
+    ctx = Context(
+        renderer=FakeRenderer(""), today_sp=date(2026, 12, 19), state=State(Path("unused.json"))
+    )
+    cfg = MarketCfg({"campanhas": ["preco-verde", "minha-hora-oba"], "regiao": "sp"})
+
+    result = oba.fetch(ctx, cfg)
+
+    assert result.status == "ok"
+    assert result.validity == "18/12 a 24/12/2026"
+    assert result.note == "tabloide Oba: Minha Hora Oba"
+    assert len(result.assets) == 2
+    assert all("/minha-hora-oba/imagens/sp/" in asset.url for asset in result.assets)
+    assert all(asset.kind == "image" and asset.suffix == ".jpeg" for asset in result.assets)
+    assert len(baixadas) == 2
+
+
+def test_oba_usa_ultima_campanha_vencida_quando_nenhuma_vigente(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = "https://ofertas.obahortifruti.com.br"
+    paginas_html = {
+        f"{base}/preco-verde/": OBA_INDEX_VENCIDO,
+        f"{base}/preco-verde/tabloide.php?regiao=sp": OBA_TABLOIDE_VENCIDO,
+        f"{base}/minha-hora-oba/": OBA_INDEX,
+        f"{base}/minha-hora-oba/tabloide.php?regiao=sp": OBA_TABLOIDE,
+    }
+    monkeypatch.setattr(oba.http, "get", lambda url, **kwargs: RespostaOba(paginas_html[url]))
+    monkeypatch.setattr(oba.http, "get_bytes", lambda url, **kwargs: b"img")
+    ctx = Context(
+        renderer=FakeRenderer(""), today_sp=date(2026, 12, 25), state=State(Path("unused.json"))
+    )
+    cfg = MarketCfg({"campanhas": ["preco-verde", "minha-hora-oba"], "regiao": "sp"})
+
+    result = oba.fetch(ctx, cfg)
+
+    assert result.status == "ok"
+    assert result.validity == "18/12 a 24/12/2026 (vencido)"
+    assert result.note == "tabloide Oba: Minha Hora Oba"
+
+
+# ---------------------------------------------------------------------- Paulistao
+
+def test_paulistao_validade_impressa_marca_vencido() -> None:
+    texto = "Ofertas válidas de 18 a 20/12/2026 ou enquanto durarem os estoques"
+
+    assert paulistao.validade_texto(texto, date(2026, 12, 20)) == "válido até 20/12/2026"
+    assert (
+        paulistao.validade_texto(texto, date(2026, 12, 21)) == "válido até 20/12/2026 (vencido)"
+    )
+    assert paulistao.validade_texto("encarte sem data", date(2026, 12, 20)) is None
+
+
+def test_paulistao_fetch_baixa_pdf_e_le_validade(monkeypatch: pytest.MonkeyPatch) -> None:
+    class RespostaPdf:
+        content = b"%PDF-1.4 exemplo"
+
+    def get_falso(url: str, **kwargs):
+        assert url == "https://exemplo.test/paulistao.pdf"
+        assert kwargs.get("expect") == "application/pdf"
+        return RespostaPdf()
+
+    monkeypatch.setattr(paulistao.http, "get", get_falso)
+    monkeypatch.setattr(
+        paulistao, "validade", lambda pdf, hoje: "válido até 20/12/2026" if pdf else None
+    )
+    ctx = Context(
+        renderer=FakeRenderer(""), today_sp=date(2026, 12, 19), state=State(Path("unused.json"))
+    )
+
+    result = paulistao.fetch(
+        ctx, MarketCfg({"pdf_url": "https://exemplo.test/paulistao.pdf"})
+    )
+
+    assert result.status == "ok"
+    assert result.validity == "válido até 20/12/2026"
+    assert len(result.assets) == 1
+    assert result.assets[0].kind == "pdf" and result.assets[0].suffix == ".pdf"
+
+
+# --------------------------------------------------------------------- Brasil Frios
+
+BRASILFRIOS_POSTS = {
+    "pageID": "100064824875928",
+    "pageName": "Supermercados Brasil Frios",
+    "timelinePosts": [
+        {
+            "message": (
+                "Ofertas válidas neste sábado, 19/12/2026, ou enquanto durarem os estoques."
+            ),
+            "createdTime": 1797684241,
+            "attachmentType": "album",
+            "photoURL": "https://scontent.test/capa.jpg",
+            "albumPhotoURLs": [
+                "https://scontent.test/album-1.jpg",
+                "https://scontent.test/album-2.jpg",
+            ],
+            "albumPhotoCount": 5,
+        },
+        {
+            "message": "Ofertas válidas nesta sexta-feira, 18/12/2026.",
+            "createdTime": 1797611859,
+            "attachmentType": "video",
+            "photoURL": "https://scontent.test/video.jpg",
+        },
+        {
+            "message": "Novidade no canal do WhatsApp",
+            "createdTime": 1797600000,
+            "attachmentType": "photo",
+            "photoURL": "https://scontent.test/aviso.jpg",
+        },
+    ],
+}
+
+BRASILFRIOS_HTML = (
+    '<script>requireLazy(["React"],function(){});'
+    '["constructAndRenderComponentIntoComment_DO_NOT_USE",["PagePluginV2.react","__elem"],'
+    '{"constructor":{"__m":"PagePluginV2.react"},"props":'
+    + json.dumps(BRASILFRIOS_POSTS, ensure_ascii=False)
+    + "}];</script>"
+)
+
+
+def test_brasilfrios_extrai_timeline_e_imagens() -> None:
+    posts = brasilfrios.timeline_posts(BRASILFRIOS_HTML)
+
+    assert len(posts) == 3
+    assert brasilfrios.image_urls(posts[0]) == [
+        "https://scontent.test/album-1.jpg",
+        "https://scontent.test/album-2.jpg",
+    ]
+    assert brasilfrios.image_urls(posts[1]) == ["https://scontent.test/video.jpg"]
+    assert brasilfrios.is_offer(posts[0], "Ofertas válidas") is True
+    assert brasilfrios.is_offer(posts[1], "Ofertas válidas") is False  # video
+    assert brasilfrios.is_offer(posts[2], "Ofertas válidas") is False
+    assert brasilfrios.validity_of(posts[0]["message"]) == "válido em 19/12/2026"
+
+
+def test_brasilfrios_escolhe_post_de_oferta_com_imagem(monkeypatch: pytest.MonkeyPatch) -> None:
+    class RespostaHtml:
+        text = BRASILFRIOS_HTML
+
+    monkeypatch.setattr(brasilfrios.http, "get", lambda url, **kwargs: RespostaHtml())
+    baixadas: list[str] = []
+
+    def get_bytes(url: str, **kwargs) -> bytes:
+        baixadas.append(url)
+        return b"img"
+
+    monkeypatch.setattr(brasilfrios.http, "get_bytes", get_bytes)
+    ctx = Context(
+        renderer=FakeRenderer(""), today_sp=date(2026, 12, 19), state=State(Path("unused.json"))
+    )
+
+    result = brasilfrios.fetch(
+        ctx, MarketCfg({"page": "brasilfrios", "caption_filter": "Ofertas válidas"})
+    )
+
+    assert result.status == "ok"
+    assert result.validity == "válido em 19/12/2026"
+    assert result.note == "2 de 5 fotos do album (previa do plugin do Facebook)"
+    assert baixadas == ["https://scontent.test/album-1.jpg", "https://scontent.test/album-2.jpg"]
+    assert all(asset.kind == "image" and asset.suffix == ".jpg" for asset in result.assets)
+
+
+def test_brasilfrios_falha_quando_so_ha_video(monkeypatch: pytest.MonkeyPatch) -> None:
+    posts = {"timelinePosts": [BRASILFRIOS_POSTS["timelinePosts"][1]]}
+    html = (
+        '"PagePluginV2.react" {"props":' + json.dumps(posts, ensure_ascii=False) + "}"
+    )
+
+    class RespostaHtml:
+        text = html
+
+    monkeypatch.setattr(brasilfrios.http, "get", lambda url, **kwargs: RespostaHtml())
+    ctx = Context(
+        renderer=FakeRenderer(""), today_sp=date(2026, 12, 19), state=State(Path("unused.json"))
+    )
+
+    result = brasilfrios.fetch(ctx, MarketCfg({"caption_filter": "Ofertas válidas"}))
+
+    assert result.status == "failed"
+    assert "nenhum post de oferta com imagem" in (result.error or "")

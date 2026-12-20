@@ -259,12 +259,20 @@ def _marcar_reenvio(rows: list[Row], state: State, today: date, *, forcar: bool)
 
 
 def _enviar(message: str, rows: list[Row], token: str, chat_id: str, *, no_send: bool) -> list[str]:
-    """Manda o resumo e os PDFs; devolve os mercados cujo documento falhou."""
+    """Manda o resumo e os PDFs; devolve os mercados cujo documento falhou.
+
+    Sem nenhum encarte novo para enviar (todos repetidos ou falharam), nao chama o
+    Telegram: o usuario pediu silencio quando nao ha jornal novo.
+    """
     if no_send:
+        return []
+    docs = documentos(rows)
+    if not docs:
+        print("nada novo para enviar")
         return []
     telegram = notify.Telegram(token, chat_id)
     telegram.send_message(message)
-    return notify.send_report(telegram, documentos(rows))
+    return notify.send_report(telegram, docs)
 
 
 def _podar(data_dir: Path, dias: int) -> None:

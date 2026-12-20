@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import ModuleType
 
 from ..model import Context, MarketCfg, MarketResult, describe_error
-from . import assai, atacadao, covabra, examine, savegnago
+from . import assai, atacadao, brasilfrios, covabra, examine, oba, paulistao, savegnago
 
 REGISTRY: dict[str, ModuleType] = {
     "assai": assai,
@@ -13,6 +13,9 @@ REGISTRY: dict[str, ModuleType] = {
     "covabra": covabra,
     "savegnago": savegnago,
     "examine": examine,
+    "oba": oba,
+    "brasilfrios": brasilfrios,
+    "paulistao": paulistao,
 }
 
 ORDER: list[str] = list(REGISTRY)
