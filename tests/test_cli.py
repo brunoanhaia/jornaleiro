@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from jornaleiro.cli import Row, describe, documentos, summary_message
 from jornaleiro.model import MarketResult
 
@@ -45,6 +47,20 @@ def test_resumo_usa_a_nota_quando_nao_ha_validade() -> None:
     texto = summary_message(DIA, rows)
 
     assert "Examine - 1 pag - jornal oficial do site (1 pag: Vinhos)" in texto
+
+
+@pytest.mark.parametrize(
+    ("mercado", "validade", "nota"),
+    [
+        ("oba", "18/12 a 24/12/2026", "tabloide Oba: Minha Hora Oba - 1 pagina(s) sem download"),
+        ("brasilfrios", "válido em 19/12/2026", "2 de 5 fotos do album (previa do plugin do Facebook)"),
+    ],
+)
+def test_resumo_e_legenda_mostram_validade_e_nota(mercado: str, validade: str, nota: str) -> None:
+    rows = [row(mercado, mercado, validity=validade, note=nota, path=Path(f"data/{mercado}.pdf"))]
+
+    assert f"{validade} - {nota}" in summary_message(DIA, rows)
+    assert f"{validade} - {nota}" in documentos(rows)[0][2]
 
 
 def test_resumo_marca_mercado_que_falhou() -> None:
