@@ -10,11 +10,11 @@ nao entram na selecao.
 
 from __future__ import annotations
 
-import html as html_lib
 import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import date
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, urljoin
 
@@ -42,11 +42,32 @@ _MESES = {
     "dezembro": 12,
 }
 _VIGENCIA = re.compile(
-    r"Ofertas\s+v[aá]lidas\s+de\s+(\d{1,2})\s+a\s+(\d{1,2})\s+de\s+([A-Za-zçÇ]+)\s+de\s+(\d{4})",
+    r"Ofertas\s+v[aá]lidas\s+de\s+(\d{1,2})\s+a\s+(\d{1,2})\s+de\s+([a-zç]+)\s+de\s+(\d{4})",
     re.IGNORECASE,
 )
-_IMG = re.compile(r"<img\b[^>]*>", re.IGNORECASE | re.DOTALL)
-_ATTR = re.compile(r'([a-zA-Z0-9_-]+)\s*=\s*"([^"]*)"')
+
+
+class _TabloideParser(HTMLParser):
+    """Extrai as imagens `tabloide-page` do HTML do tabloide."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.encontradas: list[tuple[int, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() != "img":
+            return
+        dados = {nome.lower(): valor for nome, valor in attrs if valor is not None}
+        classes = dados.get("class", "").split()
+        src = dados.get("src", "").strip()
+        if "tabloide-page" not in classes or not src:
+            return
+        ordem = len(self.encontradas) + 1
+        try:
+            pagina = int(dados.get("data-pagina", ordem))
+        except ValueError:
+            pagina = ordem
+        self.encontradas.append((pagina, src))
 
 
 @dataclass
@@ -156,38 +177,38 @@ def vigencia(texto: str) -> tuple[date | None, date | None]:
 
 def paginas(texto: str, base: str) -> list[str]:
     """URLs absolutas das paginas do tabloide, na ordem de `data-pagina`."""
-    encontradas: list[tuple[int, str]] = []
-    for ordem, tag in enumerate(_IMG.findall(texto)):
-        attrs = {nome.lower(): html_lib.unescape(valor) for nome, valor in _ATTR.findall(tag)}
-        classes = attrs.get("class", "").split()
-        src = attrs.get("src", "").strip()
-        if "tabloide-page" not in classes or not src:
-            continue
-        try:
-            pagina = int(attrs.get("data-pagina", ordem + 1))
-        except ValueError:
-            pagina = ordem + 1
-        encontradas.append((pagina, urljoin(base, src)))
-    encontradas.sort(key=lambda item: item[0])
-    return list(dict.fromkeys(url for _, url in encontradas))
+    parser = _TabloideParser()
+    parser.feed(texto)
+    parser.close()
+    encontradas = sorted(parser.encontradas, key=lambda item: item[0])
+    return list(dict.fromkeys(urljoin(base, src) for _, src in encontradas))
+
+
+def _vigente(campanha: Campanha, hoje: date) -> bool:
+    if campanha.inicio is None or campanha.fim is None:
+        return False
+    return campanha.inicio <= hoje <= campanha.fim
+
+
+def _vencida(campanha: Campanha, hoje: date) -> bool:
+    return campanha.fim is not None and campanha.fim < hoje
+
+
+def _ultima_por_fim(campanhas: list[Campanha]) -> list[Campanha]:
+    fins = [campanha.fim for campanha in campanhas if campanha.fim is not None]
+    if not fins:
+        return campanhas
+    ultima = max(fins)
+    return [campanha for campanha in campanhas if campanha.fim == ultima]
 
 
 def _escolher(campanhas: list[Campanha], hoje: date) -> list[Campanha]:
-    vigentes = [
-        campanha
-        for campanha in campanhas
-        if campanha.inicio is not None
-        and campanha.fim is not None
-        and campanha.inicio <= hoje <= campanha.fim
-    ]
+    vigentes = [campanha for campanha in campanhas if _vigente(campanha, hoje)]
     if vigentes:
         return vigentes
-    vencidas = [
-        campanha for campanha in campanhas if campanha.fim is not None and campanha.fim < hoje
-    ]
+    vencidas = [campanha for campanha in campanhas if _vencida(campanha, hoje)]
     if vencidas:
-        ultima = max(campanha.fim for campanha in vencidas if campanha.fim is not None)
-        return [campanha for campanha in vencidas if campanha.fim == ultima]
+        return _ultima_por_fim(vencidas)
     return [campanha for campanha in campanhas if campanha.fim is None]
 
 

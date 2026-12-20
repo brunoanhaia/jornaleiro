@@ -770,7 +770,8 @@ def test_paulistao_fetch_baixa_pdf_e_le_validade(monkeypatch: pytest.MonkeyPatch
     assert result.status == "ok"
     assert result.validity == "válido até 20/12/2026"
     assert len(result.assets) == 1
-    assert result.assets[0].kind == "pdf" and result.assets[0].suffix == ".pdf"
+    assert result.assets[0].kind == "pdf"
+    assert result.assets[0].suffix == ".pdf"
 
 
 # --------------------------------------------------------------------- Brasil Frios
