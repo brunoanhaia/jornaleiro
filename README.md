@@ -1,8 +1,9 @@
 # Jornaleiro — encartes de mercados de Rio Claro → Telegram
 
 Coleta os encartes ("jornais de ofertas") vigentes do **Assaí, Atacadão, Covabra,
-Savegnago e Examine** em Rio Claro/SP, monta **um PDF por mercado** e envia os PDFs pelo
-Telegram com uma mensagem-resumo. Não extrai texto nem preço: o produto é o PDF.
+Savegnago, Examine, Oba Hortifruti, Brasil Frios e Paulistão Atacadista** em Rio Claro/SP,
+monta **um PDF por mercado** e envia os PDFs pelo Telegram com uma mensagem-resumo. Não
+extrai texto nem preço: o produto é o PDF.
 
 Execução manual (`jornaleiro run`) ou contínua em container (`jornaleiro serve`, com
 agenda interna às 07:00 e 19:00).
@@ -16,6 +17,9 @@ agenda interna às 07:00 e 19:00).
 | Covabra | HTML de `/jornal-de-ofertas` → card da cidade → PDF no Google Drive | PDF |
 | Savegnago | `imagens.savegnagoonline.com.br/jornal-semanal-app/Rio_Claro.pdf` | PDF |
 | Examine | jornal oficial (`pamphlets`, precisa de `EXAMINE_TOKEN`) ou, sem token, post público do Instagram `@examinesupermercados` | JPEG por página |
+| Oba Hortifruti (região SP) | tabloides de `/preco-verde` e `/minha-hora-oba` (`tabloide.php?regiao=sp`); entra a campanha vigente pela data da página | JPEG por página |
+| Brasil Frios | timeline pública do Facebook (`plugins/page.php`) → post de ofertas com foto/álbum (vídeos ignorados) | JPEG |
+| Paulistão Atacadista (Rio Claro) | `imagens.savegnagoonline.com.br/paulistao-atacadista/Rio_Claro.pdf` | PDF |
 
 ## Instalação
 
@@ -61,8 +65,10 @@ Códigos de saída: `0` mesmo com um mercado falhando, `1` se nenhum PDF saiu (o
 falharam), `2` para erro de configuração.
 
 Antes de enviar, o `run` compara o sha256 dos brutos com `data/state.json`
-(`mercados.<chave>`): encarte idêntico ao último envio não vai de novo e a linha do resumo
-ganha `AVISO: nao reenviado: igual ao de 15/10` (`--forcar` ignora). Outro aviso:
+(`mercados.<chave>`): encarte idêntico ao último envio não vai de novo. Se nenhum mercado
+tiver encarte novo, o Telegram não é chamado (nem resumo nem PDFs) e o run apenas registra
+o resumo no log local. Quando há pelo menos um novo, a linha do mercado repetido ganha
+`AVISO: nao reenviado: igual ao de 15/10` (`--forcar` ignora). Outro aviso:
 `encarte vencido em DD/MM`. Nenhum aviso aborta o run.
 
 Mensagem enviada (uma linha por mercado, depois os PDFs com legenda
@@ -75,6 +81,9 @@ Atacadão - 5 folhetos - 09/11 a 16/11
 Covabra - 4 pags - 12/11 - 18/11
 Savegnago - 4 pags - válido até 15/11/2026
 Examine - 29 pags - jornal oficial do site (29 pags: ...)
+Oba Hortifruti - 9 pags - 11/11 a 17/11/2026
+Brasil Frios - 4 pags - válido em 14/11/2026
+Paulistão Atacadista - 4 pags - válido até 16/11/2026
 Falhas: nenhuma
 ```
 
@@ -144,7 +153,7 @@ posts antigos. A gravação é atômica.
 ## Testes e CI
 
 ```bash
-.venv/bin/python -m pytest -q   # 104 testes, sem rede (fixtures inline e fakes de http)
+.venv/bin/python -m pytest -q   # 113 testes, sem rede (fixtures inline e fakes de http)
 ```
 
 `pytest` e CodeQL rodam em PR/push (`.github/workflows/testes.yml` e `codeql.yml`); o

@@ -248,16 +248,35 @@ def test_run_nao_reenvia_encarte_identico(tmp_path, monkeypatch) -> None:
 
     assert roda_run(config, data_dir, "assai", no_send=False) == 0
     assert telegram.documentos == ["assai.pdf"]
+    assert len(telegram.mensagens) == 1
     assert "nao reenviado" not in telegram.mensagens[0]
 
-    # segunda execucao no mesmo dia, mesmo conteudo: so a mensagem vai
+    # segunda execucao no mesmo dia, mesmo conteudo: sem jornal novo, nada vai
     assert roda_run(config, data_dir, "assai", no_send=False) == 0
     assert telegram.documentos == ["assai.pdf"]
-    assert "nao reenviado: igual ao de " in telegram.mensagens[1]
+    assert len(telegram.mensagens) == 1
 
     # --forcar reenvia mesmo identico
     assert roda_run(config, data_dir, "assai", "--forcar", no_send=False) == 0
     assert telegram.documentos == ["assai.pdf", "assai.pdf"]
+    assert len(telegram.mensagens) == 2
+    assert "nao reenviado" not in telegram.mensagens[1]
+
+
+def test_run_sem_encarte_novo_nao_chama_o_telegram(tmp_path, monkeypatch) -> None:
+    telegram = TelegramFalso()
+    prepara_telegram(monkeypatch, telegram)
+    config = prepara_run(
+        tmp_path,
+        monkeypatch,
+        {"atacadao": mercado_falso("atacadao", "Atacadão", b"isto nao e um pdf")},
+    )
+    data_dir = tmp_path / "data"
+
+    assert roda_run(config, data_dir, "atacadao", no_send=False) == 1
+
+    assert telegram.documentos == []
+    assert telegram.mensagens == []
 
 
 def test_validade_fim_entende_formatos_reais() -> None:
