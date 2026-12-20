@@ -523,6 +523,10 @@ def describe(row: Row) -> str:
     return " | ".join(partes)
 
 
+def _detalhe_encarte(result: MarketResult) -> str:
+    return " - ".join(parte for parte in (result.validity, result.note) if parte)
+
+
 def summary_message(today: date, rows: list[Row]) -> str:
     """Mensagem-resumo do Telegram: uma linha por mercado e o total de falhas."""
     lines = [f"Encartes Rio Claro - {today:%d/%m/%Y}"]
@@ -532,7 +536,7 @@ def summary_message(today: date, rows: list[Row]) -> str:
             lines.append(f"{row.result.label} - falha: {row.result.error}")
             failures.append(row.result.label)
             continue
-        detail = row.result.validity or row.result.note
+        detail = _detalhe_encarte(row.result)
         suffix = f" - {detail}" if detail else ""
         aviso = f" | AVISO: {row.aviso}" if row.aviso else ""
         lines.append(f"{row.result.label} - {row.count} {row.unit}{suffix}{aviso}")
@@ -541,7 +545,7 @@ def summary_message(today: date, rows: list[Row]) -> str:
 
 
 def caption(row: Row) -> str:
-    detail = row.result.validity or row.result.note or "sem validade"
+    detail = _detalhe_encarte(row.result) or "sem validade"
     return f"{row.result.label} - {detail} - {row.count} {row.unit}"
 
 

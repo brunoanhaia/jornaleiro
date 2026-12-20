@@ -17,7 +17,7 @@ agenda interna às 07:00 e 19:00).
 | Covabra | HTML de `/jornal-de-ofertas` → card da cidade → PDF no Google Drive | PDF |
 | Savegnago | `imagens.savegnagoonline.com.br/jornal-semanal-app/Rio_Claro.pdf` | PDF |
 | Examine | jornal oficial (`pamphlets`, precisa de `EXAMINE_TOKEN`) ou, sem token, post público do Instagram `@examinesupermercados` | JPEG por página |
-| Oba Hortifruti (região SP) | tabloides de `/preco-verde` e `/minha-hora-oba` (`tabloide.php?regiao=sp`); entra a campanha vigente pela data da página | JPEG por página |
+| Oba Hortifruti (região SP) | tabloides de `/preco-verde` e `/minha-hora-oba` (`tabloide.php?regiao=sp`); entram as campanhas vigentes, ou a última a vencer se nenhuma estiver vigente. Campanhas futuras são ignoradas | JPEG por página |
 | Brasil Frios | timeline pública do Facebook (`plugins/page.php`) → post de ofertas com foto/álbum (vídeos ignorados) | JPEG |
 | Paulistão Atacadista (Rio Claro) | `imagens.savegnagoonline.com.br/paulistao-atacadista/Rio_Claro.pdf` | PDF |
 
@@ -71,8 +71,9 @@ o resumo no log local. Quando há pelo menos um novo, a linha do mercado repetid
 `AVISO: nao reenviado: igual ao de 15/10` (`--forcar` ignora). Outro aviso:
 `encarte vencido em DD/MM`. Nenhum aviso aborta o run.
 
-Mensagem enviada (uma linha por mercado, depois os PDFs com legenda
-`<mercado> - <validade> - <n> pags` ou `<n> folhetos`):
+Mensagem enviada (uma linha por mercado, depois os PDFs com legenda). Tanto o resumo
+quanto a legenda mostram a validade e a nota da coleta quando disponíveis, incluindo
+avisos de páginas que faltam e de prévia de álbum:
 
 ```
 Encartes Rio Claro - 14/11/2026
@@ -81,8 +82,8 @@ Atacadão - 5 folhetos - 09/11 a 16/11
 Covabra - 4 pags - 12/11 - 18/11
 Savegnago - 4 pags - válido até 15/11/2026
 Examine - 29 pags - jornal oficial do site (29 pags: ...)
-Oba Hortifruti - 9 pags - 11/11 a 17/11/2026
-Brasil Frios - 4 pags - válido em 14/11/2026
+Oba Hortifruti - 9 pags - 11/11 a 17/11/2026 - tabloide Oba: Minha Hora Oba
+Brasil Frios - 4 pags - válido em 14/11/2026 - 4 de 6 fotos do album (previa do plugin do Facebook)
 Paulistão Atacadista - 4 pags - válido até 16/11/2026
 Falhas: nenhuma
 ```

@@ -652,7 +652,8 @@ class RespostaOba:
         self.text = texto
 
 
-def test_oba_escolhe_campanha_vigente(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("dia", [18, 24])
+def test_oba_escolhe_campanha_vigente(monkeypatch: pytest.MonkeyPatch, dia: int) -> None:
     base = "https://ofertas.obahortifruti.com.br"
     paginas_html = {
         f"{base}/preco-verde/": OBA_INDEX_VENCIDO,
@@ -669,7 +670,7 @@ def test_oba_escolhe_campanha_vigente(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(oba.http, "get_bytes", get_bytes)
     ctx = Context(
-        renderer=FakeRenderer(""), today_sp=date(2026, 12, 19), state=State(Path("unused.json"))
+        renderer=FakeRenderer(""), today_sp=date(2026, 12, dia), state=State(Path("unused.json"))
     )
     cfg = MarketCfg({"campanhas": ["preco-verde", "minha-hora-oba"], "regiao": "sp"})
 
@@ -684,12 +685,16 @@ def test_oba_escolhe_campanha_vigente(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(baixadas) == 2
 
 
+@pytest.mark.parametrize(
+    ("dia", "inicio", "fim", "rotulo"),
+    [(25, 18, 24, "Minha Hora Oba"), (17, 15, 16, "Preço Verde")],
+)
 def test_oba_usa_ultima_campanha_vencida_quando_nenhuma_vigente(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, dia: int, inicio: int, fim: int, rotulo: str,
 ) -> None:
     base = "https://ofertas.obahortifruti.com.br"
     paginas_html = {
-        f"{base}/preco-verde/": OBA_INDEX_VENCIDO,
+        f"{base}/preco-verde/": OBA_INDEX_VENCIDO.replace("15 a 17", "15 a 16"),
         f"{base}/preco-verde/tabloide.php?regiao=sp": OBA_TABLOIDE_VENCIDO,
         f"{base}/minha-hora-oba/": OBA_INDEX,
         f"{base}/minha-hora-oba/tabloide.php?regiao=sp": OBA_TABLOIDE,
@@ -697,15 +702,36 @@ def test_oba_usa_ultima_campanha_vencida_quando_nenhuma_vigente(
     monkeypatch.setattr(oba.http, "get", lambda url, **kwargs: RespostaOba(paginas_html[url]))
     monkeypatch.setattr(oba.http, "get_bytes", lambda url, **kwargs: b"img")
     ctx = Context(
-        renderer=FakeRenderer(""), today_sp=date(2026, 12, 25), state=State(Path("unused.json"))
+        renderer=FakeRenderer(""), today_sp=date(2026, 12, dia), state=State(Path("unused.json"))
     )
     cfg = MarketCfg({"campanhas": ["preco-verde", "minha-hora-oba"], "regiao": "sp"})
 
     result = oba.fetch(ctx, cfg)
 
     assert result.status == "ok"
-    assert result.validity == "18/12 a 24/12/2026 (vencido)"
-    assert result.note == "tabloide Oba: Minha Hora Oba"
+    assert result.validity == f"{inicio}/12 a {fim}/12/2026 (vencido)"
+    assert result.note == f"tabloide Oba: {rotulo}"
+
+
+def test_oba_nao_baixa_campanha_futura(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = "https://ofertas.obahortifruti.com.br/preco-verde/"
+    paginas_html = {base: OBA_INDEX, f"{base}tabloide.php?regiao=sp": OBA_TABLOIDE}
+    monkeypatch.setattr(oba.http, "get", lambda url, **kwargs: RespostaOba(paginas_html[url]))
+    baixadas: list[str] = []
+
+    def get_bytes(url: str) -> bytes:
+        baixadas.append(url)
+        return b"img"
+
+    monkeypatch.setattr(oba.http, "get_bytes", get_bytes)
+    ctx = Context(
+        renderer=FakeRenderer(""), today_sp=date(2026, 12, 17), state=State(Path("unused.json"))
+    )
+
+    result = oba.fetch(ctx, MarketCfg({"campanhas": ["preco-verde"]}))
+
+    assert result.status == "failed"
+    assert not baixadas
 
 
 # ---------------------------------------------------------------------- Paulistao

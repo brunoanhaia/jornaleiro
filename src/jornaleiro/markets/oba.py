@@ -4,8 +4,8 @@ O site `ofertas.obahortifruti.com.br` publica os tabloides em campanhas
 (`/preco-verde/`, `/minha-hora-oba/`). Cada campanha tem uma pagina inicial com a
 vigencia ("Ofertas validas de 18 a 24 de dezembro de 2026...") e um
 `tabloide.php?regiao=sp` com as paginas do encarte. Entram as campanhas vigentes
-hoje; se nenhuma estiver vigente, vale a de validade mais recente (marcada como
-vencida).
+hoje; se nenhuma estiver vigente, vale a ultima a vencer. Campanhas futuras
+nao entram na selecao.
 """
 
 from __future__ import annotations
@@ -82,6 +82,13 @@ def fetch(ctx: Context, cfg: MarketCfg) -> MarketResult:
         )
 
     escolhidas = _escolher(disponiveis, ctx.today_sp)
+    if not escolhidas:
+        return MarketResult(
+            key=KEY,
+            label=LABEL,
+            status="failed",
+            error="as campanhas disponiveis do Oba ainda nao comecaram",
+        )
     assets, falhas = _baixar(escolhidas)
     if not assets:
         detalhe = f" ({'; '.join(falhas)})" if falhas else ""
@@ -175,11 +182,13 @@ def _escolher(campanhas: list[Campanha], hoje: date) -> list[Campanha]:
     ]
     if vigentes:
         return vigentes
-    com_fim = [campanha for campanha in campanhas if campanha.fim is not None]
-    if com_fim:
-        ultima = max(campanha.fim for campanha in com_fim if campanha.fim is not None)
-        return [campanha for campanha in campanhas if campanha.fim == ultima]
-    return campanhas
+    vencidas = [
+        campanha for campanha in campanhas if campanha.fim is not None and campanha.fim < hoje
+    ]
+    if vencidas:
+        ultima = max(campanha.fim for campanha in vencidas if campanha.fim is not None)
+        return [campanha for campanha in vencidas if campanha.fim == ultima]
+    return [campanha for campanha in campanhas if campanha.fim is None]
 
 
 def _baixar(campanhas: list[Campanha]) -> tuple[list[Asset], list[str]]:
