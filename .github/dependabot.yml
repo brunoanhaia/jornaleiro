@@ -7,6 +7,10 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    # pyproject.toml uses PEP 621 metadata with floor-only pins and no lockfile, so
+    # Dependabot's default `auto` strategy treats the project as a library and picks
+    # `widen`; `increase` makes it open a PR on every newer release.
+    versioning-strategy: increase
 
   - package-ecosystem: docker
     directory: "/"
