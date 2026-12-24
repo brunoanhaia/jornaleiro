@@ -1,0 +1,85 @@
+# Publishes the release (release-please: CHANGELOG.md, vX.Y.Z tag and bump in
+# pyproject.toml/__init__.py) and publishes the image for that tag to GHCR
+# (`latest` stays with imagem.yml).
+#
+# Minimal scope: `contents: read` at the workflow level; `contents: write` and
+# `pull-requests: write` only on the release-please job (the `GITHUB_TOKEN` opens
+# and updates the release PR); `packages: write` only on the image job. The
+# release PR is only opened if the repository has "Allow GitHub Actions to create
+# and approve pull requests" enabled — otherwise, swap `token` for a PAT with
+# `repo` scope.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release-please
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Run release-please
+        id: release
+        # v5.0.4
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  imagem:
+    name: publish the versioned image to GHCR
+    needs: release
+    if: needs.release.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag_name }}
+          persist-credentials: false
+
+      - name: Set up buildx
+        # v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+
+      - name: Log in to GHCR
+        # v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        # v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          # the production host runs x86_64; multi-arch would only double the build
+          platforms: linux/amd64
+          push: true
+          # version tag only: `latest` is owned by imagem.yml
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ needs.release.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

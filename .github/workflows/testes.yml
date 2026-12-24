@@ -1,7 +1,8 @@
-# Roda os testes em PR e push para o main. A ruleset da branch exige o CodeQL
-# (.github/workflows/codeql.yml); a regra de cobertura dela so age com o GitHub Code
-# Quality habilitado (recurso pago e desligado aqui — o upload responde 404), entao
-# enquanto isso este workflow so roda o pytest.
+# Runs the tests, lint (ruff) and type-check (mypy) on PR and push to main. The
+# branch ruleset requires CodeQL (.github/workflows/codeql.yml); its coverage rule
+# only applies with GitHub Code Quality enabled (paid feature, disabled here — the
+# upload returns 404), so for now this workflow runs pytest, ruff and mypy in the
+# same job (the `[dev]` extra already installs all three tools).
 name: Testes
 
 on:
@@ -36,3 +37,9 @@ jobs:
 
       - name: Rodar os testes
         run: python -m pytest -q
+
+      - name: Run lint
+        run: python -m ruff check .
+
+      - name: Run type-check
+        run: python -m mypy
