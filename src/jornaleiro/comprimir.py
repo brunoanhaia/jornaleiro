@@ -75,7 +75,10 @@ def compress(pdf_bytes: bytes, opcoes: Compressao) -> tuple[bytes, Resultado]:
     imagens = puladas = achatadas = 0
 
     for page in pdf.pages:
-        xobjetos = page.get("/Resources", {}).get("/XObject", {})
+        recursos = page.get("/Resources")
+        xobjetos = recursos.get("/XObject") if recursos is not None else None
+        if xobjetos is None:
+            continue
         for chave in list(xobjetos.keys()):
             objeto = xobjetos[chave]
             novo, achatou = _reencodar(pdf, objeto, opcoes)

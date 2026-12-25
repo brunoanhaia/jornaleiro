@@ -154,13 +154,19 @@ posts antigos. A gravação é atômica.
 ## Testes e CI
 
 ```bash
-.venv/bin/python -m pytest -q   # 118 testes, sem rede (fixtures inline e fakes de http)
+.venv/bin/python -m pytest -q        # 118 tests, no network (inline fixtures and http fakes)
+.venv/bin/python -m ruff check .     # lint (config in pyproject.toml)
+.venv/bin/python -m mypy             # type-check of src/ (config in pyproject.toml)
 ```
 
-`pytest` e CodeQL rodam em PR/push (`.github/workflows/testes.yml` e `codeql.yml`); o
-`main` só aceita PR com squash. `imagem.yml` constrói e publica a imagem no GHCR em push na
-`main` (escopo mínimo: `contents: read` no workflow, `packages: write` só no job, sem
-gatilho de PR).
+`pytest`, `ruff` and `mypy` run on PR/push (`.github/workflows/testes.yml`); CodeQL runs on
+PR/push/weekly, with `main` only accepting squash-merged PRs. `imagem.yml` builds and
+publishes the image to GHCR on push to `main` (minimal scope: `contents: read` at the
+workflow level, `packages: write` only on the job, no PR trigger); `release.yml` runs
+release-please (tag `vX.Y.Z`, version in `pyproject.toml` and `__init__.py`) and, when a
+release is cut, publishes that same image under the version tag only
+(`ghcr.io/brunoanhaia/jornaleiro:<version>`). `.github/dependabot.yml` opens weekly PRs for
+pip, docker and actions.
 
 ## Licença
 

@@ -1,0 +1,23 @@
+# Updates dependencies weekly (Monday): pip (pyproject.toml), the Dockerfile
+# image and the workflow actions. The PRs use the `build(deps)` prefix, which
+# release-please (release-please-config.json) does not list in the CHANGELOG.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    # pyproject.toml uses PEP 621 metadata with floor-only pins and no lockfile, so
+    # Dependabot's default `auto` strategy treats the project as a library and picks
+    # `widen`; `increase` makes it open a PR on every newer release.
+    versioning-strategy: increase
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly

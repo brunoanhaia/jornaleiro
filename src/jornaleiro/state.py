@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import json
 import os
 from contextlib import suppress
@@ -43,7 +44,7 @@ class State:
     def set(self, key: str, value: Any) -> None:
         self.data[key] = value
 
-    def seen(self, key: str) -> set[str]:
+    def seen(self, key: str) -> builtins.set[str]:
         values = self.data.get(key) or []
         return set(values) if isinstance(values, list) else set()
 

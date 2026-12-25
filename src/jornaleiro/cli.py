@@ -23,7 +23,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
-from typing import Self
+from typing import Self, TextIO
 
 from dotenv import load_dotenv
 from PIL import Image
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
 class _Espelho(io.TextIOBase):
     """Escreve no destino original (terminal) e no arquivo de log ao mesmo tempo."""
 
-    def __init__(self, destino: io.TextIOBase, arquivo: io.TextIOBase) -> None:
+    def __init__(self, destino: TextIO, arquivo: TextIO) -> None:
         self._destino = destino
         self._arquivo = arquivo
 
@@ -86,7 +86,7 @@ class _Espelho(io.TextIOBase):
         self._arquivo.flush()
 
     @property
-    def encoding(self) -> str:
+    def encoding(self) -> str:  # type: ignore[override]  # derived from the destination
         return getattr(self._destino, "encoding", "utf-8")
 
     def isatty(self) -> bool:
@@ -99,7 +99,7 @@ class _Transcricao:
     def __init__(self, caminho: Path) -> None:
         self.caminho = caminho
         self._arquivo: io.TextIOBase | None = None
-        self._originais: tuple[io.TextIOBase, io.TextIOBase] | None = None
+        self._originais: tuple[TextIO, TextIO] | None = None
 
     def __enter__(self) -> Self:
         self.caminho.parent.mkdir(parents=True, exist_ok=True)

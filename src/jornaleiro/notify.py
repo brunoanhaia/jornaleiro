@@ -5,6 +5,7 @@ from __future__ import annotations
 import mimetypes
 import time
 from pathlib import Path
+from typing import BinaryIO
 
 import httpx
 
@@ -23,7 +24,7 @@ class Telegram:
         self,
         method: str,
         data: dict[str, str] | None = None,
-        files: dict[str, tuple[str, object, str]] | None = None,
+        files: dict[str, tuple[str, BinaryIO, str]] | None = None,
     ) -> dict:
         url = API_BASE.format(token=self.token, method=method)
         last: BaseException | None = None

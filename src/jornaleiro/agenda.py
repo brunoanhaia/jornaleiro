@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from datetime import time as hora
 from pathlib import Path
+from typing import cast
 
 from .model import SP
 from .state import State
@@ -96,7 +97,7 @@ def parametros(secao: Mapping[str, object] | None = None) -> Parametros:
     if janela < 2 * batida:
         raise ValueError("agenda: saude_janela_s deve ser pelo menos o dobro de batida_s")
     return Parametros(
-        slots=tuple(horarios(secao.get("horarios"))),
+        slots=tuple(horarios(cast("str | Sequence[str] | None", secao.get("horarios")))),
         tolerancia_min=tolerancia,
         batida_s=batida,
         espera_max_s=espera,
