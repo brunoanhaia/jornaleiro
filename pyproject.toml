@@ -6,7 +6,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
-    "httpx>=0.28.1",
+    "httpx>=0.29.0",
     "pypdf>=7.1.0",
     "pypdfium2>=5.15.2",
     "img2pdf>=0.6.3",
