@@ -22,7 +22,7 @@ dev = ["pytest>=9.2.0", "ruff>=0.17.8", "mypy>=2.5.0"]
 jornaleiro = "jornaleiro.cli:main"
 
 [build-system]
-requires = ["setuptools>=77"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
