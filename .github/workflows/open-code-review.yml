@@ -6,6 +6,10 @@ on:
   issue_comment:
     types: [created]
 
+concurrency:
+  group: open-code-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
 jobs:
   open-code-review:
     name: OpenCodeReview
@@ -39,4 +43,9 @@ jobs:
     #   llm_model: "deepseek-v4.1-flash"
     #   effort: "medium"
     #   trigger_coderabbit_when_clean: "true"
-    secrets: inherit
+    secrets:
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+      OPENCODE_CLIENT_ID: ${{ secrets.OPENCODE_CLIENT_ID }}
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+      CODERABBIT_TRIGGER_TOKEN: ${{ secrets.CODERABBIT_TRIGGER_TOKEN }}

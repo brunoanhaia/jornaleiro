@@ -4,11 +4,16 @@ on:
   pull_request_review:
     types: [submitted]
 
+concurrency:
+  group: learn-from-coderabbit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   learn:
     name: Distill CodeRabbit Feedback
     if: >-
       github.event.review.user.login == 'coderabbitai[bot]' &&
+      (github.event.review.state == 'commented' || github.event.review.state == 'changes_requested') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       !startsWith(github.event.pull_request.head.ref, 'chore/learn-coderabbit-')
     permissions:
@@ -18,4 +23,8 @@ jobs:
       id-token: write
     # Replace @main with a full 40-char commit SHA if the target repo enables sha_pinning_required.
     uses: orih-labs/workflows/.github/workflows/learn-from-coderabbit.yml@a04f0aa52158e8cdfe5060658950f6821e47d3a8 # main
-    secrets: inherit
+    secrets:
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+      OPENCODE_CLIENT_ID: ${{ secrets.OPENCODE_CLIENT_ID }}
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
