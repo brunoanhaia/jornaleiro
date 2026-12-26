@@ -1,0 +1,42 @@
+name: OpenCodeReview
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+  issue_comment:
+    types: [created]
+
+jobs:
+  open-code-review:
+    name: OpenCodeReview
+    if: >-
+      (
+        github.event_name == 'pull_request' &&
+        !github.event.pull_request.draft &&
+        github.event.pull_request.user.type != 'Bot' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        !startsWith(github.event.pull_request.head.ref, 'chore/learn-coderabbit-')
+      ) ||
+      (
+        github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request != null &&
+        github.event.comment.user.type != 'Bot' &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+        (
+          startsWith(github.event.comment.body, '/ocr') ||
+          startsWith(github.event.comment.body, '/review')
+        )
+      )
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      id-token: write
+    # Replace @main with a full 40-char commit SHA if the target repo enables sha_pinning_required.
+    uses: orih-labs/workflows/.github/workflows/open-code-review.yml@a04f0aa52158e8cdfe5060658950f6821e47d3a8 # main
+    # Optional overrides:
+    # with:
+    #   llm_model: "deepseek-v4.1-flash"
+    #   effort: "medium"
+    #   trigger_coderabbit_when_clean: "true"
+    secrets: inherit
