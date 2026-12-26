@@ -8,6 +8,8 @@ concurrency:
   group: learn-from-coderabbit-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   learn:
     name: Distill CodeRabbit Feedback
